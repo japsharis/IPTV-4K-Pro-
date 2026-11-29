@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V2-source.zip'
+      - 'IPTV4KPro-V3-source.zip'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V2 source
+      - name: Extract V3 source
         run: |
           mkdir source
-          unzip IPTV4KPro-V2-source.zip -d source
+          unzip IPTV4KPro-V3-source.zip -d source
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,17 +30,17 @@ jobs:
         working-directory: source
       - run: |
           mkdir -p dist
-          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V2.apk
+          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V2-APK
-          path: dist/IPTV-4K-Pro-V2.apk
+          name: IPTV-4K-Pro-V3-APK
+          path: dist/IPTV-4K-Pro-V3.apk
           if-no-files-found: error
 
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v2 >/dev/null 2>&1 || gh release create apk-v2 --title 'IPTV 4K Pro VPN' --notes 'Debug-signed test APK for Android mobile and TV.'
-          gh release upload apk-v2 dist/IPTV-4K-Pro-V2.apk --clobber
+          gh release view apk-v3 >/dev/null 2>&1 || gh release create apk-v3 --title 'IPTV 4K Pro VPN' --notes 'Debug-signed test APK for Android mobile and TV.'
+          gh release upload apk-v3 dist/IPTV-4K-Pro-V3.apk --clobber
