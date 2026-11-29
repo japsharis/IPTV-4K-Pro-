@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V23-source.zip'
+      - 'IPTV4KPro-V24-source.zip'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V23 source
+      - name: Extract V24 source
         run: |
           mkdir source
-          unzip IPTV4KPro-V23-source.zip -d source
+          unzip IPTV4KPro-V24-source.zip -d source
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,17 +36,17 @@ jobs:
       - name: Verify APK and native audio libraries
         run: |
           mkdir -p dist
-          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V23.apk
-          unzip -Z1 dist/IPTV-4K-Pro-V23.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V23.apk
+          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V24.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V24.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V24.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V23-APK
-          path: dist/IPTV-4K-Pro-V23.apk
+          name: IPTV-4K-Pro-V24-APK
+          path: dist/IPTV-4K-Pro-V24.apk
           if-no-files-found: error
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v23 >/dev/null 2>&1 || gh release create apk-v23 --title 'IPTV 4K Pro V23' --notes 'Debug-signed test APK for Android mobile and TV.'
-          gh release upload apk-v23 dist/IPTV-4K-Pro-V23.apk --clobber
+          gh release view apk-v24 >/dev/null 2>&1 || gh release create apk-v24 --title 'IPTV 4K Pro V24' --notes 'Debug-signed test APK for Android mobile and TV.'
+          gh release upload apk-v24 dist/IPTV-4K-Pro-V24.apk --clobber
