@@ -6,7 +6,7 @@ on:
       - 'IPTV4KPro-GitHub-APK-Builder.zip'
       - '.github/workflows/build-apk.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -34,3 +34,10 @@ jobs:
           name: IPTV-4K-Pro-VPN-APK
           path: dist/IPTV-4K-Pro-VPN.apk
           if-no-files-found: error
+
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title 'IPTV 4K Pro VPN' --notes 'Debug-signed test APK for Android mobile and TV.'
+          gh release upload apk-latest dist/IPTV-4K-Pro-VPN.apk --clobber
