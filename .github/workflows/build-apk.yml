@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V13-source.zip'
+      - 'IPTV4KPro-V14-source.zip'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V13 source
+      - name: Extract V14 source
         run: |
           mkdir source
-          unzip IPTV4KPro-V13-source.zip -d source
+          unzip IPTV4KPro-V14-source.zip -d source
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,21 +26,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Build FFmpeg audio extension
+        working-directory: source
+        run: |
+          sdkmanager 'ndk;26.1.10909125' 'cmake;3.22.1'
+          bash scripts/prepare-ffmpeg.sh
       - run: gradle --no-daemon :app:assembleDebug
         working-directory: source
       - run: |
           mkdir -p dist
-          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V13.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V13.apk
+          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V14.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V14.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V13-APK
-          path: dist/IPTV-4K-Pro-V13.apk
+          name: IPTV-4K-Pro-V14-APK
+          path: dist/IPTV-4K-Pro-V14.apk
           if-no-files-found: error
 
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v13 >/dev/null 2>&1 || gh release create apk-v13 --title 'IPTV 4K Pro VPN' --notes 'Debug-signed test APK for Android mobile and TV.'
-          gh release upload apk-v13 dist/IPTV-4K-Pro-V13.apk --clobber
+          gh release view apk-v14 >/dev/null 2>&1 || gh release create apk-v14 --title 'IPTV 4K Pro V14' --notes 'Debug-signed test APK for Android mobile and TV.'
+          gh release upload apk-v14 dist/IPTV-4K-Pro-V14.apk --clobber
