@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V52-source.zip'
+      - 'IPTV4KPro-V53-source.zip'
       - 'scripts/upgrade-v52.py'
+      - 'scripts/upgrade-v53.py'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -13,20 +14,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V52 source
+      - name: Extract V53 source
         run: |
           mkdir source
-          if [ -f IPTV4KPro-V52-source.zip ]; then
-            unzip -tq IPTV4KPro-V52-source.zip
-            unzip -q IPTV4KPro-V52-source.zip -d source
+          if [ -f IPTV4KPro-V53-source.zip ]; then
+            unzip -tq IPTV4KPro-V53-source.zip
+            unzip -q IPTV4KPro-V53-source.zip -d source
           else
-            unzip -tq IPTV4KPro-V51-source.zip
-            unzip -q IPTV4KPro-V51-source.zip -d source
-            python3 scripts/upgrade-v52.py source
+            if [ -f IPTV4KPro-V52-source.zip ]; then
+              unzip -tq IPTV4KPro-V52-source.zip
+              unzip -q IPTV4KPro-V52-source.zip -d source
+            else
+              unzip -tq IPTV4KPro-V51-source.zip
+              unzip -q IPTV4KPro-V51-source.zip -d source
+              python3 scripts/upgrade-v52.py source
+            fi
+            python3 scripts/upgrade-v53.py source
           fi
-          grep -q 'versionCode 52;' source/app/build.gradle
+          grep -q 'versionCode 53;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V52-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V53-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,17 +54,17 @@ jobs:
       - name: Verify APK and native audio libraries
         run: |
           mkdir -p dist
-          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V52.apk
-          unzip -Z1 dist/IPTV-4K-Pro-V52.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V52.apk
+          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V53.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V53.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V53.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V52-APK
-          path: dist/IPTV-4K-Pro-V52.apk
+          name: IPTV-4K-Pro-V53-APK
+          path: dist/IPTV-4K-Pro-V53.apk
           if-no-files-found: error
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v52 >/dev/null 2>&1 || gh release create apk-v52 --title 'IPTV 4K Pro V52' --notes 'Debug-signed test APK for Android mobile and TV.'
-          gh release upload apk-v52 dist/IPTV-4K-Pro-V52.apk dist/IPTV4KPro-V52-source.zip --clobber
+          gh release view apk-v53 >/dev/null 2>&1 || gh release create apk-v53 --title 'IPTV 4K Pro V53' --notes 'Debug-signed test APK for Android mobile and TV.'
+          gh release upload apk-v53 dist/IPTV-4K-Pro-V53.apk dist/IPTV4KPro-V53-source.zip --clobber
