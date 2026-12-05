@@ -52,8 +52,20 @@ jobs:
         run: |
           sdkmanager 'ndk;26.1.10909125' 'cmake;3.22.1'
           bash scripts/prepare-ffmpeg.sh
-      - run: gradle --no-daemon :app:assembleDebug
+      - name: Compile APK
         working-directory: source
+        env:
+          IPTV_KEY_B64: ${{ secrets.IPTV_KEYSTORE_BASE64 }}
+          IPTV_KEY_PASSWORD: ${{ secrets.IPTV_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$IPTV_KEY_B64" ] && [ -n "$IPTV_KEY_PASSWORD" ]; then
+            gradle --no-daemon :app:assembleRelease
+          elif [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
+            gradle --no-daemon :app:assembleDebug
+          else
+            echo "::error::Both signing secrets must be configured"
+            exit 1
+          fi
       - name: Sign APK with permanent private key
         id: signing
         env:
@@ -74,7 +86,10 @@ jobs:
             keyfile=$(mktemp "$RUNNER_TEMP/iptv-key.XXXXXX")
             trap 'rm -f "$keyfile"' EXIT
             printf '%s' "$IPTV_KEY_B64" | base64 --decode > "$keyfile"
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keyfile" --ks-type PKCS12 --ks-key-alias iptv --ks-pass env:IPTV_KEY_PASSWORD --key-pass env:IPTV_KEY_PASSWORD --out "$output" "$input"
+            input=source/app/build/outputs/apk/release/app-release-unsigned.apk
+            aligned="$RUNNER_TEMP/iptv-aligned.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -P 16 -f 4 "$input" "$aligned"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keyfile" --ks-type PKCS12 --ks-key-alias iptv --ks-pass env:IPTV_KEY_PASSWORD --key-pass env:IPTV_KEY_PASSWORD --out "$output" "$aligned"
             echo "stable=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Verify APK and native audio libraries
