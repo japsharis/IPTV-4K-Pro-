@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V72-source.zip'
+      - 'IPTV4KPro-V73-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
@@ -25,6 +25,7 @@ on:
       - 'scripts/upgrade-v70.py'
       - 'scripts/upgrade-v71.py'
       - 'scripts/upgrade-v72.py'
+      - 'scripts/upgrade-v73.py'
       - 'scripts/IndexedCatalog.java'
       - 'scripts/DashboardArt.java'
       - 'scripts/DirectCast.java'
@@ -39,11 +40,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V72 source
+      - name: Extract V73 source
         run: |
           mkdir source
           base=0
-          for version in 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
+          for version in 73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
             if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
               unzip -tq "IPTV4KPro-V${version}-source.zip"
               unzip -q "IPTV4KPro-V${version}-source.zip" -d source
@@ -52,12 +53,12 @@ jobs:
             fi
           done
           test "$base" -ge 51
-          for version in $(seq $((base+1)) 72); do
+          for version in $(seq $((base+1)) 73); do
             python3 "scripts/upgrade-v${version}.py" source
           done
-          grep -q 'versionCode 72;' source/app/build.gradle
+          grep -q 'versionCode 73;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V72-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V73-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -96,7 +97,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           input=source/app/build/outputs/apk/debug/app-debug.apk
-          output=dist/IPTV-4K-Pro-V72.apk
+          output=dist/IPTV-4K-Pro-V73.apk
           if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
             echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
             cp "$input" "$output"
@@ -115,19 +116,19 @@ jobs:
           fi
       - name: Verify APK and native audio libraries
         run: |
-          unzip -Z1 dist/IPTV-4K-Pro-V72.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V72.apk
-          sha256sum dist/IPTV-4K-Pro-V72.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V73.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V73.apk
+          sha256sum dist/IPTV-4K-Pro-V73.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V72-APK
-          path: dist/IPTV-4K-Pro-V72.apk
+          name: IPTV-4K-Pro-V73-APK
+          path: dist/IPTV-4K-Pro-V73.apk
           if-no-files-found: error
       - name: Publish permanently signed APK
         if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v72 >/dev/null 2>&1 || gh release create apk-v72 --draft --title 'IPTV 4K Pro V72' --notes 'Indexed Library Edition. SQLite catalog, paginated library views and encrypted playback fields. Permanently signed APK.'
-          gh release upload apk-v72 dist/IPTV-4K-Pro-V72.apk dist/IPTV4KPro-V72-source.zip --clobber
-          gh release edit apk-v72 --draft=false --prerelease=false --latest
+          gh release view apk-v73 >/dev/null 2>&1 || gh release create apk-v73 --draft --title 'IPTV 4K Pro V73' --notes 'Neon Focus Edition. Full selection frames and five-second auto-next at 40 seconds remaining. Permanently signed APK.'
+          gh release upload apk-v73 dist/IPTV-4K-Pro-V73.apk dist/IPTV4KPro-V73-source.zip --clobber
+          gh release edit apk-v73 --draft=false --prerelease=false --latest
