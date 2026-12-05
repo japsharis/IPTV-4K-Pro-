@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V62-source.zip'
+      - 'IPTV4KPro-V63-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
@@ -15,6 +15,7 @@ on:
       - 'scripts/upgrade-v60.py'
       - 'scripts/upgrade-v61.py'
       - 'scripts/upgrade-v62.py'
+      - 'scripts/upgrade-v63.py'
       - 'scripts/ChunkPlaylistCache.java'
       - 'scripts/PlaylistCache.java'
       - 'scripts/AppUpdater.java'
@@ -26,11 +27,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V62 source
+      - name: Extract V63 source
         run: |
           mkdir source
           base=0
-          for version in 62 61 60 59 58 57 56 55 54 53 52 51; do
+          for version in 63 62 61 60 59 58 57 56 55 54 53 52 51; do
             if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
               unzip -tq "IPTV4KPro-V${version}-source.zip"
               unzip -q "IPTV4KPro-V${version}-source.zip" -d source
@@ -39,12 +40,12 @@ jobs:
             fi
           done
           test "$base" -ge 51
-          for version in $(seq $((base+1)) 62); do
+          for version in $(seq $((base+1)) 63); do
             python3 "scripts/upgrade-v${version}.py" source
           done
-          grep -q 'versionCode 62;' source/app/build.gradle
+          grep -q 'versionCode 63;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V62-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V63-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -83,7 +84,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           input=source/app/build/outputs/apk/debug/app-debug.apk
-          output=dist/IPTV-4K-Pro-V62.apk
+          output=dist/IPTV-4K-Pro-V63.apk
           if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
             echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
             cp "$input" "$output"
@@ -102,19 +103,19 @@ jobs:
           fi
       - name: Verify APK and native audio libraries
         run: |
-          unzip -Z1 dist/IPTV-4K-Pro-V62.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V62.apk
-          sha256sum dist/IPTV-4K-Pro-V62.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V63.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V63.apk
+          sha256sum dist/IPTV-4K-Pro-V63.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V62-APK
-          path: dist/IPTV-4K-Pro-V62.apk
+          name: IPTV-4K-Pro-V63-APK
+          path: dist/IPTV-4K-Pro-V63.apk
           if-no-files-found: error
       - name: Publish permanently signed APK
         if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v62 >/dev/null 2>&1 || gh release create apk-v62 --draft --title 'IPTV 4K Pro V62' --notes 'Stability and Color Focus Edition. Bounded encrypted cache, color-only focus and local runtime diagnostics. Permanently signed APK.'
-          gh release upload apk-v62 dist/IPTV-4K-Pro-V62.apk dist/IPTV4KPro-V62-source.zip --clobber
-          gh release edit apk-v62 --draft=false --prerelease=false --latest
+          gh release view apk-v63 >/dev/null 2>&1 || gh release create apk-v63 --draft --title 'IPTV 4K Pro V63' --notes 'TV Preview and Neon Focus Edition. Fitted preview frame, three dashboard cards and bright color-only selection. Permanently signed APK.'
+          gh release upload apk-v63 dist/IPTV-4K-Pro-V63.apk dist/IPTV4KPro-V63-source.zip --clobber
+          gh release edit apk-v63 --draft=false --prerelease=false --latest
