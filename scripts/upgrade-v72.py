@@ -132,7 +132,26 @@ helpers=r'''
  }
 '''
 change(' String installedVersionLabel(){',helpers+'\n String installedVersionLabel(){')
+
+# A valid warm catalog can be stale if the process was killed while indexing.
+# Compare timestamps after legacy restore and rebuild if necessary.
+change('boolean indexed=false;try{indexed=catalog().ready(id);}catch(Exception ignored){}if(indexed){', 'long[] oldStamps=null;try{if(catalog().ready(id))oldStamps=catalog().stamps(id);}catch(Exception ignored){}final long[] indexedStamps=oldStamps;if(indexedStamps!=null){')
+change('else if(!id.equals(catalogReadyId))scheduleCatalog(id,base,new ArrayList<>(snapshot.items),snapshot.times);','else if(indexedStamps==null||!Arrays.equals(indexedStamps,snapshot.times))scheduleCatalog(id,base,new ArrayList<>(snapshot.items),snapshot.times);')
+# Same-account refresh can continue using the old committed catalog. Account
+# switches and initial downloads still require the original loading gate.
+change('if(restoringCache){pendingDashboardAction=null;pendingLibrary=null;tab=sections[i];home();return;}if(loading){syncBusy();return;}', 'if(restoringCache||browseDuringSync()){pendingDashboardAction=null;pendingLibrary=null;tab=sections[i];home();return;}if(loading){syncBusy();return;}')
+change('if(loading&&!restoringCache){syncBusy();return;}startupLibraryOpen=', 'if(loading&&!restoringCache&&!browseDuringSync()){syncBusy();return;}startupLibraryOpen=')
+change('if(c==null||(loading&&!restoringCache))return;', 'if(c==null||(loading&&!restoringCache&&!browseDuringSync()))return;') if s.count('if(c==null||(loading&&!restoringCache))return;')==1 else None
+s=s.replace('if(c==null||(loading&&!restoringCache))return;','if(c==null||(loading&&!restoringCache&&!browseDuringSync()))return;')
+change('markAuto(o,"playlist");savePlaylistSnapshot();tab="Live TV";dashboard();openPendingLibrary();','markAuto(o,"playlist");savePlaylistSnapshot();if(dashboard){tab="Live TV";dashboard();openPendingLibrary();}else if(!catalogUsable()&&!playing&&!expanded&&movieDetail==null&&seriesDetail==null&&!settingsPage)buildLibrary();')
+change('syncNow(i,"Updated • 100%",100);markAuto(active,"playlist");savePlaylistSnapshot();dashboard();','syncNow(i,"Updated • 100%",100);markAuto(active,"playlist");savePlaylistSnapshot();if(dashboard)dashboard();else if(!catalogUsable()&&!playing&&!expanded&&movieDetail==null&&seriesDetail==null&&!settingsPage)buildLibrary();')
+change('for(int k=0;k<3;k++)syncNow(k,"Failed • Retry",0);dashboard();','for(int k=0;k<3;k++)syncNow(k,"Failed • Retry",0);if(dashboard)dashboard();')
+change('syncNow(i,"Failed • Retry",0);dashboard();','syncNow(i,"Failed • Retry",0);if(dashboard)dashboard();')
+change(' boolean catalogUsable(){',' boolean browseDuringSync(){return loading&&!restoringCache&&active!=null&&syncAccount==active&&catalogUsable();}\n boolean catalogUsable(){')
+# Refresh the currently displayed page only after the new index commits.
+change('if(!wasReady&&!dashboard&&!settingsPage&&!playing&&!expanded&&movieDetail==null&&seriesDetail==null){refreshGroups();render();}', 'if(!dashboard&&!settingsPage&&!playing&&!expanded&&movieDetail==null&&seriesDetail==null&&mainLibrary(tab)){if(wasReady&&catalogRecycler!=null&&catalogRecycler.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager)catalogRestorePosition=((androidx.recyclerview.widget.LinearLayoutManager)catalogRecycler.getLayoutManager()).findFirstVisibleItemPosition();refreshGroups();render();}')
+
 p.write_text(s)
 (p.parent/'IndexedCatalog.java').write_text((scripts/'IndexedCatalog.java').read_text())
 g=root/'app/build.gradle';t=g.read_text();assert "versionCode 71; versionName '71.0'" in t;g.write_text(t.replace("versionCode 71; versionName '71.0'","versionCode 72; versionName '72.0'")+"\ndependencies { implementation 'androidx.recyclerview:recyclerview:1.3.2' }\n")
-(root/'V72-NOTES.txt').write_text('Indexed app-private SQLite catalog with encrypted stream/id/artwork payloads, atomic migration, retained original encrypted cache, indexed primary library categories/search and 30-item pages, recycled mobile/TV movie/series grid and native TV Live list paging. Primary libraries can query before legacy background restore finishes. Legacy features still use full snapshot. Network refresh still uses existing sync workflow and daily budget; actual device timing not measured. Existing signing preserved.\n')
+(root/'V72-NOTES.txt').write_text('Indexed app-private SQLite catalog with encrypted stream/id/artwork payloads, atomic migration, retained original encrypted cache, indexed primary library categories/search and 30-item pages, recycled mobile/TV movie/series grid and native TV Live list paging. Primary libraries can query before legacy background restore finishes. Legacy features still use full snapshot. Same-account refresh retains committed catalog and active playback, daily budget retained; actual device timing not measured. Existing signing preserved.\n')
