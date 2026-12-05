@@ -32,6 +32,10 @@ change('toolbar.addView(episodesButton,new LinearLayout.LayoutParams(0,-1,1.2f))
 change('toolbar.addView(button("Cast",()->{seriesCast=true;showSeries();}),new LinearLayout.LayoutParams(0,-1,.8f));','Button castTab=button("Cast",()->{seriesCast=true;showSeries();});tabs.addView(castTab,new LinearLayout.LayoutParams(0,-1,1));if(seriesCast)castTab.setTextColor(themeColor(0xff65efff));')
 change('toolbar.addView(button("Details",()->tvSeriesInfo(c,info)),new LinearLayout.LayoutParams(0,-1,.8f));','tabs.addView(button("Details",()->tvSeriesInfo(c,info)),new LinearLayout.LayoutParams(0,-1,.7f));')
 change('root.addView(episodeList,new LinearLayout.LayoutParams(-1,0,1));','root.addView(episodeList,new LinearLayout.LayoutParams(-1,0,58));')
+change('root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));seasonButton.requestFocus();return;','root.addView(sc,new LinearLayout.LayoutParams(-1,0,58));seasonButton.requestFocus();return;')
+change('if(!seasons.contains(seriesSeason)){seriesSeason=seasons.isEmpty()?"":seasons.get(0);tvEpisodeIndex=0;tvEpisodeTop=0;}','if(!seasons.contains(seriesSeason)){String last=prefs.getString("series_season_"+seriesResumeKey(c),"");seriesSeason=seasons.contains(last)?last:seasons.isEmpty()?"":seasons.get(0);tvEpisodeIndex=0;tvEpisodeTop=0;}')
+change('addHudIcon(header,R.drawable.hud_back,"Back to series",()->leaveSeries());TextView title=', 'addHudIcon(header,R.drawable.hud_back,"Back to series",()->leaveSeries());TextView brand=text("IPTV 4K PRO",12);brand.setTextColor(themeColor(0xff62ecff));brand.setPadding(dp(6),0,dp(12),0);header.addView(brand);TextView title=')
+change('ratioControl.setText("");Toast.makeText(this,"Aspect ratio: "+ratioName(),Toast.LENGTH_SHORT).show();','ratioControl.setText(seriesPlayback(fullChannel)?ratioName():"");Toast.makeText(this,"Aspect ratio: "+ratioName(),Toast.LENGTH_SHORT).show();')
 change('row.setLayoutParams(new AbsListView.LayoutParams(-1,dp(83)));','row.setLayoutParams(new AbsListView.LayoutParams(-1,dp(66)));')
 change('new LinearLayout.LayoutParams(dp(73),dp(71))','new LinearLayout.LayoutParams(dp(91),dp(56))')
 change('play(episodeChannel(series,ep));','prefs.edit().putString(seriesResumeKey(series),ep.optString("id")).apply();play(episodeChannel(series,ep));')
@@ -43,7 +47,7 @@ line=s[a:b]
 start=line.index('addHudAction(bottom,live?R.drawable.hud_tv:R.drawable.hud_speed')
 end=line.index('overlayControls.addView(bottom);',start)
 old=line[start:end]
-line=line[:start]+'''if(seriesPlayback(c)){addSeriesAction(bottom,R.drawable.hud_tv,"Episodes",()->playerEpisodes());ratioControl=addSeriesAction(bottom,R.drawable.hud_ratio,"Aspect Ratio",()->cycleRatio());ratioControl.setContentDescription("Aspect ratio: "+ratioName());addSeriesAction(bottom,R.drawable.hud_speed,"Speed",()->speedMenu());addSeriesAction(bottom,R.drawable.hud_audio,"Subtitles / Audio",()->trackPanel());TextView next=addSeriesAction(bottom,R.drawable.hud_next,"Next Episode",()->advanceEpisode());next.setEnabled(nextSeriesEpisode!=null);}else{'''+old+'''}'''+line[end:]
+line=line[:start]+'''if(seriesPlayback(c)){TextView epAction=addSeriesAction(bottom,R.drawable.hud_tv,"Episodes",()->playerEpisodes());epAction.setOnLongClickListener(v->{if(c!=null)saveStream(c);return true;});ratioControl=addSeriesAction(bottom,R.drawable.hud_ratio,"Aspect Ratio",()->cycleRatio());ratioControl.setContentDescription("Aspect ratio: "+ratioName());addSeriesAction(bottom,R.drawable.hud_speed,"Speed",()->speedMenu());addSeriesAction(bottom,R.drawable.hud_audio,"Subtitles / Audio",()->trackPanel());TextView next=addSeriesAction(bottom,R.drawable.hud_next,"Next Episode",()->advanceEpisode());next.setEnabled(nextSeriesEpisode!=null);}else{'''+old+'''}'''+line[end:]
 line=line.replace('fullChannel=c;boolean live=', 'fullChannel=c;prepareEpisodeSequence(c);boolean live=')
 line=line.replace('overlay.addView(gestureLabel,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));','overlay.addView(gestureLabel,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));buildNextEpisodeBanner();')
 assert 'buildNextEpisodeBanner();' in line
@@ -73,9 +77,9 @@ helpers=r'''
   nextSeriesEpisode=null;nextEpisodeCancelled=false;nextEpisodeArmed=false;nextEpisodeSwitching=false;
   if(!seriesPlayback(current))return;
   JSONObject data=normalizedSeasons(seriesData.opt("episodes"));ArrayList<String> seasons=episodeSeasons(data);boolean found=false;
-  for(String season:seasons){JSONArray rows=data.optJSONArray(season);if(rows==null)continue;for(int i=0;i<rows.length();i++){EpisodeTarget candidate=targetEpisode(season,rows,i);if(candidate==null)continue;if(found){nextSeriesEpisode=candidate;return;}if(candidate.channel.url.equals(current.url)){found=true;seriesSeason=season;tvEpisodeIndex=i;prefs.edit().putString(seriesResumeKey(seriesDetail),current.id).apply();}}}
+  for(String season:seasons){JSONArray rows=data.optJSONArray(season);if(rows==null)continue;for(int i=0;i<rows.length();i++){EpisodeTarget candidate=targetEpisode(season,rows,i);if(candidate==null)continue;if(found){nextSeriesEpisode=candidate;return;}if(candidate.channel.url.equals(current.url)){found=true;seriesSeason=season;tvEpisodeIndex=i;prefs.edit().putString(seriesResumeKey(seriesDetail),current.id).putString("series_season_"+seriesResumeKey(seriesDetail),season).apply();}}}
  }
- TextView addSeriesAction(LinearLayout row,int icon,String label,Runnable action){TextView t=addHudAction(row,icon,label,action);t.setText(label);t.setTextSize(11);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);return t;}
+ TextView addSeriesAction(LinearLayout row,int icon,String label,Runnable action){TextView t=addHudAction(row,icon,label,action);t.setText(label);android.graphics.drawable.Drawable[] icons=t.getCompoundDrawables();if(icons[1]!=null&&landscape())t.setCompoundDrawables(icons[1],null,null,null);t.setTextSize(11);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);return t;}
  void buildNextEpisodeBanner(){
   if(nextSeriesEpisode==null||overlay==null)return;
   nextEpisodeBanner=new LinearLayout(this);nextEpisodeBanner.setGravity(Gravity.CENTER_VERTICAL);nextEpisodeBanner.setPadding(dp(9),dp(5),dp(9),dp(5));nextEpisodeBanner.setBackground(tvBorder(0xe5091e32,themeColor(0xff00d8f5),1));
