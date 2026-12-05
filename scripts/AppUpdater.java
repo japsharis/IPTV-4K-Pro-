@@ -101,7 +101,7 @@ final class AppUpdater {
         if(busy)return;busy=true;
         progress=new ProgressDialog(activity);progress.setTitle("Downloading update");progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setCancelable(false);progress.show();
         io.execute(()->{
-            File dir=new File(activity.getCacheDir(),"updates");File partial=new File(dir,"update.part");File apk=new File(dir,"update.apk");
+            File dir=new File(activity.getCacheDir(),"updates");File partial=new File(dir,"update-partial.apk");File apk=new File(dir,"update.apk");
             try{
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create update folder");
                 if(dir.getUsableSpace()<size+20L*1024*1024)throw new IOException("Not enough free storage");
