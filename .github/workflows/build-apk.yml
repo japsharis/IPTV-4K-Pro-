@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V64-source.zip'
+      - 'IPTV4KPro-V65-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
@@ -17,6 +17,7 @@ on:
       - 'scripts/upgrade-v62.py'
       - 'scripts/upgrade-v63.py'
       - 'scripts/upgrade-v64.py'
+      - 'scripts/upgrade-v65.py'
       - 'scripts/DirectCast.java'
       - 'scripts/ChunkPlaylistCache.java'
       - 'scripts/PlaylistCache.java'
@@ -29,11 +30,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V64 source
+      - name: Extract V65 source
         run: |
           mkdir source
           base=0
-          for version in 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
+          for version in 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
             if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
               unzip -tq "IPTV4KPro-V${version}-source.zip"
               unzip -q "IPTV4KPro-V${version}-source.zip" -d source
@@ -42,12 +43,12 @@ jobs:
             fi
           done
           test "$base" -ge 51
-          for version in $(seq $((base+1)) 64); do
+          for version in $(seq $((base+1)) 65); do
             python3 "scripts/upgrade-v${version}.py" source
           done
-          grep -q 'versionCode 64;' source/app/build.gradle
+          grep -q 'versionCode 65;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V64-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V65-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -86,7 +87,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           input=source/app/build/outputs/apk/debug/app-debug.apk
-          output=dist/IPTV-4K-Pro-V64.apk
+          output=dist/IPTV-4K-Pro-V65.apk
           if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
             echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
             cp "$input" "$output"
@@ -105,19 +106,19 @@ jobs:
           fi
       - name: Verify APK and native audio libraries
         run: |
-          unzip -Z1 dist/IPTV-4K-Pro-V64.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V64.apk
-          sha256sum dist/IPTV-4K-Pro-V64.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V65.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V65.apk
+          sha256sum dist/IPTV-4K-Pro-V65.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V64-APK
-          path: dist/IPTV-4K-Pro-V64.apk
+          name: IPTV-4K-Pro-V65-APK
+          path: dist/IPTV-4K-Pro-V65.apk
           if-no-files-found: error
       - name: Publish permanently signed APK
         if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v64 >/dev/null 2>&1 || gh release create apk-v64 --draft --title 'IPTV 4K Pro V64' --notes 'Auto Clear and Dolby Edition. Dolby switch, direct Cast discovery, adaptive GPU video enhancement. Permanently signed APK.'
-          gh release upload apk-v64 dist/IPTV-4K-Pro-V64.apk dist/IPTV4KPro-V64-source.zip --clobber
-          gh release edit apk-v64 --draft=false --prerelease=false --latest
+          gh release view apk-v65 >/dev/null 2>&1 || gh release create apk-v65 --draft --title 'IPTV 4K Pro V65' --notes 'Library and Animation Edition. Selected-season episodes, animated dashboard, visible categories, Recently Added default. Permanently signed APK.'
+          gh release upload apk-v65 dist/IPTV-4K-Pro-V65.apk dist/IPTV4KPro-V65-source.zip --clobber
+          gh release edit apk-v65 --draft=false --prerelease=false --latest
