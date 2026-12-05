@@ -25,8 +25,8 @@ s=s.replace('if(fullChannel!=null&&c.type.equals(fullChannel.type))live.add(c);'
 s=s.replace('if(c.type.equals("Live TV"))live.add(c);','if(c.type.equals("Live TV")&&visibleCategory(c))live.add(c);')
 # Default view for the three primary libraries, not Favourites/History.
 change('chosenGroup="All categories";query="";shown=60;buildLibrary();','chosenGroup=mainLibrary(tab)&&prefs.getBoolean("default_recent",true)?"Recently Added":"All categories";categoryQuery="";query="";shown=60;buildLibrary();')
-# Refresh Recent Added counts before rendering after category changes.
-change('updateRecentAdded();TreeMap<String,Integer> counts=', 'updateRecentAdded();TreeMap<String,Integer> counts=') if s.count('updateRecentAdded();TreeMap<String,Integer> counts=')==1 else None
+# Initial TV focus follows the actual selected category, not the first row.
+change('if(selectedPreview!=null){tvFocusChannel(selectedPreview);tvGuideRequest(selectedPreview);}else tvCategoryView.requestFocus();','if(selectedPreview!=null){tvFocusChannel(selectedPreview);tvGuideRequest(selectedPreview);}else {tvCategoryView.requestFocus();int position=tvGroupNames.indexOf(chosenGroup);if(position>=0)tvCategoryView.setSelection(position);}')
 # Add three settings entries.
 change('"Dolby audio","Runtime diagnostics"};','"Dolby audio","Runtime diagnostics","Visible categories","Default library view","Dashboard animation"};')
 change('()->dolbyMenu(),()->crashDetails()};','()->dolbyMenu(),()->crashDetails(),()->categoryVisibilityMenu(),()->defaultLibraryMenu(),()->dashboardAnimationMenu()};')
@@ -53,10 +53,10 @@ helpers=r'''
  boolean visibleCategory(Channel c){loadCategoryVisibility();if(!restrictedCategoryTypes.contains(c.type))return true;Set<String> allowed=allowedCategorySets.get(c.type);return allowed!=null&&allowed.contains(c.group);}
  void categoryVisibilityMenu(){if(loading){syncBusy();return;}if(active==null||channels.isEmpty()){Toast.makeText(this,"Load your playlist first",Toast.LENGTH_LONG).show();return;}loadCategoryVisibility();new AlertDialog.Builder(this).setTitle("Visible categories").setItems(new String[]{"Live TV","Movies","Series"},(d,i)->categoryVisibilityEditor(sections[i])).setNegativeButton("Back",null).show();}
  void categoryVisibilityEditor(String type){
-  loadCategoryVisibility();final String account=categoryAccount;TreeSet<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);for(Channel c:channels)if(type.equals(c.type))names.add(c.group);
+  loadCategoryVisibility();final String account=categoryAccount;TreeSet<String> names=new TreeSet<>((x,y)->{int order=x.compareToIgnoreCase(y);return order==0?x.compareTo(y):order;});for(Channel c:channels)if(type.equals(c.type))names.add(c.group);
   if(names.isEmpty()){Toast.makeText(this,"No categories available",Toast.LENGTH_SHORT).show();return;}
   final ArrayList<String> all=new ArrayList<>(names),shownNames=new ArrayList<>();
-  final HashSet<String> selected=new HashSet<>(restrictedCategoryTypes.contains(type)?allowedCategorySets.get(type):all);
+  final HashSet<String> selected=new HashSet<>(restrictedCategoryTypes.contains(type)?allowedCategorySets.get(type):all);selected.retainAll(all);
   LinearLayout panel=column();EditText filter=new EditText(this);filter.setSingleLine(true);filter.setHint("Search categories");panel.addView(filter);
   TextView count=text("",13);panel.addView(count);
   LinearLayout actions=new LinearLayout(this);panel.addView(actions);
