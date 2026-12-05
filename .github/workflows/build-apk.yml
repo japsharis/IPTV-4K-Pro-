@@ -3,11 +3,13 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V55-source.zip'
+      - 'IPTV4KPro-V56-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
       - 'scripts/upgrade-v55.py'
+      - 'scripts/upgrade-v56.py'
+      - 'scripts/AppUpdater.java'
       - '.github/workflows/build-apk.yml'
 permissions:
   contents: write
@@ -16,38 +18,25 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V55 source
+      - name: Extract V56 source
         run: |
           mkdir source
-          if [ -f IPTV4KPro-V55-source.zip ]; then
-            unzip -tq IPTV4KPro-V55-source.zip
-            unzip -q IPTV4KPro-V55-source.zip -d source
-          else
-            if [ -f IPTV4KPro-V54-source.zip ]; then
-              unzip -tq IPTV4KPro-V54-source.zip
-              unzip -q IPTV4KPro-V54-source.zip -d source
-            else
-              if [ -f IPTV4KPro-V53-source.zip ]; then
-                unzip -tq IPTV4KPro-V53-source.zip
-                unzip -q IPTV4KPro-V53-source.zip -d source
-              else
-                if [ -f IPTV4KPro-V52-source.zip ]; then
-                  unzip -tq IPTV4KPro-V52-source.zip
-                  unzip -q IPTV4KPro-V52-source.zip -d source
-                else
-                  unzip -tq IPTV4KPro-V51-source.zip
-                  unzip -q IPTV4KPro-V51-source.zip -d source
-                  python3 scripts/upgrade-v52.py source
-                fi
-                python3 scripts/upgrade-v53.py source
-              fi
-              python3 scripts/upgrade-v54.py source
+          base=0
+          for version in 56 55 54 53 52 51; do
+            if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
+              unzip -tq "IPTV4KPro-V${version}-source.zip"
+              unzip -q "IPTV4KPro-V${version}-source.zip" -d source
+              base=$version
+              break
             fi
-            python3 scripts/upgrade-v55.py source
-          fi
-          grep -q 'versionCode 55;' source/app/build.gradle
+          done
+          test "$base" -ge 51
+          for version in $(seq $((base+1)) 56); do
+            python3 "scripts/upgrade-v${version}.py" source
+          done
+          grep -q 'versionCode 56;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V55-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V56-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -65,20 +54,44 @@ jobs:
           bash scripts/prepare-ffmpeg.sh
       - run: gradle --no-daemon :app:assembleDebug
         working-directory: source
+      - name: Sign APK with permanent private key
+        id: signing
+        env:
+          IPTV_KEY_B64: ${{ secrets.IPTV_KEYSTORE_BASE64 }}
+          IPTV_KEY_PASSWORD: ${{ secrets.IPTV_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          input=source/app/build/outputs/apk/debug/app-debug.apk
+          output=dist/IPTV-4K-Pro-V56.apk
+          if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
+            echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
+            cp "$input" "$output"
+            echo "stable=false" >> "$GITHUB_OUTPUT"
+          else
+            test -n "$IPTV_KEY_B64" && test -n "$IPTV_KEY_PASSWORD"
+            umask 077
+            keyfile=$(mktemp "$RUNNER_TEMP/iptv-key.XXXXXX")
+            trap 'rm -f "$keyfile"' EXIT
+            printf '%s' "$IPTV_KEY_B64" | base64 --decode > "$keyfile"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keyfile" --ks-type PKCS12 --ks-key-alias iptv --ks-pass env:IPTV_KEY_PASSWORD --key-pass env:IPTV_KEY_PASSWORD --out "$output" "$input"
+            echo "stable=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Verify APK and native audio libraries
         run: |
-          mkdir -p dist
-          cp source/app/build/outputs/apk/debug/app-debug.apk dist/IPTV-4K-Pro-V55.apk
-          unzip -Z1 dist/IPTV-4K-Pro-V55.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/IPTV-4K-Pro-V55.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V56.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V56.apk
+          sha256sum dist/IPTV-4K-Pro-V56.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V55-APK
-          path: dist/IPTV-4K-Pro-V55.apk
+          name: IPTV-4K-Pro-V56-APK
+          path: dist/IPTV-4K-Pro-V56.apk
           if-no-files-found: error
-      - name: Publish direct APK download
+      - name: Publish permanently signed APK
+        if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v55 >/dev/null 2>&1 || gh release create apk-v55 --title 'IPTV 4K Pro V55' --notes 'Debug-signed test APK for Android mobile and TV.'
-          gh release upload apk-v55 dist/IPTV-4K-Pro-V55.apk dist/IPTV4KPro-V55-source.zip --clobber
+          gh release view apk-v56 >/dev/null 2>&1 || gh release create apk-v56 --draft --title 'IPTV 4K Pro V56' --notes 'In-app update edition. Permanently signed APK.'
+          gh release upload apk-v56 dist/IPTV-4K-Pro-V56.apk dist/IPTV4KPro-V56-source.zip --clobber
+          gh release edit apk-v56 --draft=false --prerelease=false --latest
