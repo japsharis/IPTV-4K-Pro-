@@ -23,7 +23,7 @@ final class DirectCast {
  private AlertDialog chooser;
  private ArrayAdapter<String> names;
  private final ArrayList<MediaRouter.RouteInfo> routes=new ArrayList<>();
- private boolean discovering, listening, pending;
+ private boolean discovering, listening, pending, sending;
  private String url,title;
  private boolean live;
  private long position;
@@ -56,9 +56,9 @@ final class DirectCast {
    context=CastContext.getSharedInstance(activity);
    router=MediaRouter.getInstance(activity);selector=context.getMergedSelector();
    names=new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,new ArrayList<String>());
-   chooser=new AlertDialog.Builder(activity).setTitle("Available Cast devices").setAdapter(names,(d,i)->select(i)).setNegativeButton("Cancel",null).create();
+   AlertDialog.Builder builder=new AlertDialog.Builder(activity).setTitle("Available Cast devices").setAdapter(names,null).setNegativeButton("Cancel",null);CastSession existing=context.getSessionManager().getCurrentCastSession();if(existing!=null&&existing.isConnected())builder.setNeutralButton("Disconnect",(d,w)->{context.getSessionManager().endCurrentSession(true);});chooser=builder.create();
    chooser.setOnDismissListener(d->{stopDiscovery();chooser=null;if(!pending)close();});
-   chooser.show();
+   chooser.show();chooser.getListView().setOnItemClickListener((parent,v,i,id)->{if(i<routes.size()){select(i);if(chooser!=null)chooser.dismiss();}});
    // Keep the list live while the dialog is visible.
    router.addCallback(selector,discovery,MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY|MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);discovering=true;
    refresh();
@@ -68,7 +68,7 @@ final class DirectCast {
   if(chooser==null||router==null||names==null)return;
   routes.clear();names.clear();
   for(MediaRouter.RouteInfo r:router.getRoutes()){
-   if(!r.isEnabled()||r.isDefaultOrBluetooth()||!r.matchesSelector(selector))continue;
+   if(!r.isEnabled()||r.isDefault()||!r.matchesSelector(selector))continue;
    routes.add(r);names.add(r.getName()+(r.isSelected()?" • Connected":""));
   }
   if(routes.isEmpty())names.add("Searching… No compatible device found");
@@ -86,7 +86,7 @@ final class DirectCast {
   }catch(Exception e){toast("Could not connect to Cast device");close();}
  }
  private void send(CastSession s){
-  if(!pending||s==null||!s.isConnected())return;RemoteMediaClient client=s.getRemoteMediaClient();if(client==null){toast("Receiver unavailable");close();return;}
+  if(!pending||sending||s==null||!s.isConnected())return;sending=true;RemoteMediaClient client=s.getRemoteMediaClient();if(client==null){toast("Receiver unavailable");close();return;}
   handler.removeCallbacks(timeout);
   try{
    String path=android.net.Uri.parse(url).getPath();path=path==null?"":path.toLowerCase(Locale.ROOT);
@@ -104,7 +104,7 @@ final class DirectCast {
  }
  private void stopDiscovery(){if(discovering&&router!=null){router.removeCallback(discovery);discovering=false;}}
  void close(){
-  pending=false;handler.removeCallbacks(timeout);stopDiscovery();
+  pending=false;sending=false;handler.removeCallbacks(timeout);stopDiscovery();
   if(listening&&context!=null){context.getSessionManager().removeSessionManagerListener(listener,CastSession.class);listening=false;}
   if(chooser!=null){AlertDialog d=chooser;chooser=null;d.setOnDismissListener(null);d.dismiss();}
   accepted=null;url=null;title=null;
