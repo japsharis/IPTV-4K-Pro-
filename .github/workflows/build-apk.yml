@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V77-source.zip'
+      - 'IPTV4KPro-V78-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
@@ -30,6 +30,7 @@ on:
       - 'scripts/upgrade-v75.py'
       - 'scripts/upgrade-v76.py'
       - 'scripts/upgrade-v77.py'
+      - 'scripts/upgrade-v78.py'
       - 'scripts/IndexedCatalog.java'
       - 'scripts/DashboardArt.java'
       - 'scripts/DirectCast.java'
@@ -44,11 +45,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V77 source
+      - name: Extract V78 source
         run: |
           mkdir source
           base=0
-          for version in 77 76 75 74 73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
+          for version in 78 77 76 75 74 73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
             if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
               unzip -tq "IPTV4KPro-V${version}-source.zip"
               unzip -q "IPTV4KPro-V${version}-source.zip" -d source
@@ -57,12 +58,12 @@ jobs:
             fi
           done
           test "$base" -ge 51
-          for version in $(seq $((base+1)) 77); do
+          for version in $(seq $((base+1)) 78); do
             python3 "scripts/upgrade-v${version}.py" source
           done
-          grep -q 'versionCode 77;' source/app/build.gradle
+          grep -q 'versionCode 78;' source/app/build.gradle
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V77-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V78-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -101,7 +102,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           input=source/app/build/outputs/apk/debug/app-debug.apk
-          output=dist/IPTV-4K-Pro-V77.apk
+          output=dist/IPTV-4K-Pro-V78.apk
           if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
             echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
             cp "$input" "$output"
@@ -120,19 +121,19 @@ jobs:
           fi
       - name: Verify APK and native audio libraries
         run: |
-          unzip -Z1 dist/IPTV-4K-Pro-V77.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V77.apk
-          sha256sum dist/IPTV-4K-Pro-V77.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V78.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V78.apk
+          sha256sum dist/IPTV-4K-Pro-V78.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V77-APK
-          path: dist/IPTV-4K-Pro-V77.apk
+          name: IPTV-4K-Pro-V78-APK
+          path: dist/IPTV-4K-Pro-V78.apk
           if-no-files-found: error
       - name: Publish permanently signed APK
         if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v77 >/dev/null 2>&1 || gh release create apk-v77 --draft --title 'Japz IPTV 4K Pro V77' --notes 'Dashboard layout edition. Welcome and user name before Settings, playlist management moved to Settings. Permanently signed APK.'
-          gh release upload apk-v77 dist/IPTV-4K-Pro-V77.apk dist/IPTV4KPro-V77-source.zip --clobber
-          gh release edit apk-v77 --draft=false --prerelease=false --latest
+          gh release view apk-v78 >/dev/null 2>&1 || gh release create apk-v78 --draft --title 'Japz IPTV 4K Pro V78' --notes 'Compact dashboard, provider account information, preferred programme language and audio enhancement switches. Permanently signed APK.'
+          gh release upload apk-v78 dist/IPTV-4K-Pro-V78.apk dist/IPTV4KPro-V78-source.zip --clobber
+          gh release edit apk-v78 --draft=false --prerelease=false --latest
