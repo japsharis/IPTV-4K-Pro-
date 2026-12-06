@@ -10,18 +10,29 @@ old='for(int k=0;k<2;k++){final int j=k;int[] icons={R.drawable.hud_settings,R.d
 assert dash.count(old)==1,'dashboard header'
 new='''LinearLayout welcomeHeader=column();welcomeHeader.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);welcomeHeader.setPadding(dp(4),0,dp(5),0);String displayUser=active==null?"Guest":active.optString("name","User");if(displayUser.trim().isEmpty())displayUser="User";TextView welcomeCaption=text("Welcome",landscape()?13:10);welcomeCaption.setTextColor(themeColor(0xffc9efff));welcomeCaption.setGravity(Gravity.END);welcomeHeader.addView(welcomeCaption);TextView welcomeUser=text(displayUser,landscape()?17:13);welcomeUser.setTypeface(null,android.graphics.Typeface.BOLD);welcomeUser.setGravity(Gravity.END);welcomeUser.setSingleLine(true);welcomeUser.setEllipsize(android.text.TextUtils.TruncateAt.END);welcomeHeader.addView(welcomeUser,new LinearLayout.LayoutParams(-1,-2));header.addView(welcomeHeader,new LinearLayout.LayoutParams(dp(landscape()?180:88),-2));TextView settingsIcon=dashAction(R.drawable.hud_settings,"Settings",()->settings(),true);LinearLayout.LayoutParams settingsLp=new LinearLayout.LayoutParams(dp(landscape()?76:52),dp(54));settingsLp.setMargins(dp(3),0,0,0);header.addView(settingsIcon,settingsLp);'''
 dash=dash.replace(old,new,1)
-old='TextView welcome=text(active==null?"Choose or add a playlist to begin":"Welcome • "+active.optString("name","Playlist"),15);welcome.setTextColor(0xffc9d8ea);body.addView(welcome);TextView switcher=dashAction(R.drawable.dash_account,"Switch Playlist",()->choose(),false);body.addView(switcher,new LinearLayout.LayoutParams(-1,dp(44)));'
-assert dash.count(old)==1,'dashboard greeting and switcher'
-dash=dash.replace(old,'',1)
-# New users still have an obvious route through Settings to manage playlists.
+# V57 adds an Updating greeting and V59 themes the color. Match the
+# declaration and insertion boundaries rather than the obsolete literal.
+dash,n=re.subn(r'TextView welcome=text\([^;]*\);welcome\.setTextColor\([^;]*\);body\.addView\(welcome\);', '', dash, count=1)
+assert n==1,'dashboard greeting'
+dash,n=re.subn(r'TextView switcher=dashAction\([^;]*\);body\.addView\(switcher,[^;]*\);', '', dash, count=1)
+assert n==1,'dashboard switcher'
+assert 'body.addView(welcome)' not in dash and 'body.addView(switcher' not in dash
+# Keep original Settings actions regardless of their historical labels.
+# Explicitly add a Manage playlists entry to the settings page, using the
+# root after the existing settings builder has initialized it.
 s=s[:a]+dash+s[b:]
 a=s.index(' void settings(){')
 b=s.index('\n',a+1)
 line=s[a:b]
-assert '()->choose()' in line,'existing playlist action in Settings'
-assert '"Accounts"' in line or '"Playlists"' in line or '"Manage playlists"' in line,'existing playlist label'
-line=line.replace('"Accounts"','"Manage playlists"').replace('"Playlists"','"Manage playlists"')
-s=s[:a]+line+s[b:]
+if '()->choose()' in line and ('"Accounts"' in line or '"Playlists"' in line or '"Manage playlists"' in line):
+    line=line.replace('"Accounts"','"Manage playlists"').replace('"Playlists"','"Manage playlists"')
+else:
+    # The settings method may span multiple lines. Insert via a wrapper
+    # after the original method has constructed its view hierarchy.
+    s=s.replace(' void settings(){',' void settingsBaseV77(){',1)
+    helper=''' void settings(){settingsBaseV77();if(settingsPage&&root!=null){Button manage=button("Manage playlists",()->choose());root.addView(manage,Math.min(1,root.getChildCount()),new LinearLayout.LayoutParams(-1,dp(46)));}}'''
+    s=s.replace(' void settingsBaseV77(){',helper+'\n void settingsBaseV77(){',1)
+if ' void settingsBaseV77(){' not in s:s=s[:a]+line+s[b:]
 p.write_text(s)
 g=root/'app/build.gradle'
 t=g.read_text()
