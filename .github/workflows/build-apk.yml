@@ -93,11 +93,20 @@ jobs:
         env:
           IPTV_KEY_B64: ${{ secrets.IPTV_KEYSTORE_BASE64 }}
           IPTV_KEY_PASSWORD: ${{ secrets.IPTV_KEYSTORE_PASSWORD }}
+          JAVA_OPTS: "-Xmx512m"
         run: |
+          # D8 merging the AI dependencies needs more than the old JVM heap.
+          # Scale heap to runner RAM and serialize Gradle tasks to avoid OOM.
+          mem_mb=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+          heap_mb=$((mem_mb * 60 / 100))
+          if [ "$heap_mb" -gt 6144 ]; then heap_mb=6144; fi
+          echo "Runner RAM: ${mem_mb} MiB; Gradle heap: ${heap_mb} MiB; workers: 1"
+          free -m
+          jvm_args="-Xmx${heap_mb}m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
           if [ -n "$IPTV_KEY_B64" ] && [ -n "$IPTV_KEY_PASSWORD" ]; then
-            gradle --no-daemon :app:assembleRelease
+            gradle --no-daemon --max-workers=1 --no-parallel "-Dorg.gradle.jvmargs=$jvm_args" :app:assembleRelease
           elif [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
-            gradle --no-daemon :app:assembleDebug
+            gradle --no-daemon --max-workers=1 --no-parallel "-Dorg.gradle.jvmargs=$jvm_args" :app:assembleDebug
           else
             echo "::error::Both signing secrets must be configured"
             exit 1
