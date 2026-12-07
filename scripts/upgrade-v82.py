@@ -112,8 +112,8 @@ change('if(overlay==null)return;if(player!=null&&timeline!=null){','if(overlay==
 # full playback, not the unrelated preview handler.
 a=s.index(' void playNow(Channel c)');b=s.index('\n',a)
 line=s[a:b]
-assert 'if(retryLive(c,e,player))return;' in line,'full player error anchor'
-line=line.replace('if(retryLive(c,e,player))return;','if(dubBusy()){restoreOriginalDub("AI stream interrupted. Original audio restored.");return;}if(retryLive(c,e,player))return;',1)
+assert 'if(recoverEnhancement(player,e)||retryLive(c,e,player))return;' in line,'full player error anchor'
+line=line.replace('if(recoverEnhancement(player,e)||retryLive(c,e,player))return;','if(dubBusy()){restoreOriginalDub("AI stream interrupted. Original audio restored.");return;}if(recoverEnhancement(player,e)||retryLive(c,e,player))return;',1)
 s=s[:a]+line+s[b:]
 change('if(appUpdater!=null)appUpdater.close();','dubWorker.shutdownNow();if(appUpdater!=null)appUpdater.close();')
 p.write_text(s)
