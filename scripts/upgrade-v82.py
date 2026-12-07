@@ -108,7 +108,13 @@ change('void tickNextEpisode(){','void tickNextEpisode(){if(dubBusy())return;')
 change('if(overlay==null)return;if(player!=null&&timeline!=null){','if(overlay==null)return;dubTick();if(player!=null&&timeline!=null){')
 # Existing playback error handler must not display a second retry dialog
 # for temporary dubbing stream errors.
-change('if(retryLive(c,e,player))return;','if(dubBusy()){restoreOriginalDub("AI stream interrupted. Original audio restored.");return;}if(retryLive(c,e,player))return;')
+# Both the live preview and full-screen handlers use retryLive. Only change
+# full playback, not the unrelated preview handler.
+a=s.index(' void playNow(Channel c)');b=s.index('\n',a)
+line=s[a:b]
+assert 'if(retryLive(c,e,player))return;' in line,'full player error anchor'
+line=line.replace('if(retryLive(c,e,player))return;','if(dubBusy()){restoreOriginalDub("AI stream interrupted. Original audio restored.");return;}if(retryLive(c,e,player))return;',1)
+s=s[:a]+line+s[b:]
 change('if(appUpdater!=null)appUpdater.close();','dubWorker.shutdownNow();if(appUpdater!=null)appUpdater.close();')
 p.write_text(s)
 g=root/'app/build.gradle';t=g.read_text();assert "versionCode 81; versionName '81.0'" in t;g.write_text(t.replace("versionCode 81; versionName '81.0'","versionCode 82; versionName '82.0'"))
