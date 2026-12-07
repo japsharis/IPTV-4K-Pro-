@@ -106,9 +106,23 @@ final class LocalDub {
    File folder=new File(activity.getFilesDir(),"offline-dub-whisper-v83");if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();
    for(int i=0;i<FILES.length;i++){final String name=FILES[i];ui(()->note("Preparing speech model: "+name));fetch(folder,i);}
    if(closed)return;
-   OfflineWhisperModelConfig whisper=OfflineWhisperModelConfig.builder().setEncoder(new File(folder,FILES[0]).getPath()).setDecoder(new File(folder,FILES[1]).getPath()).setLanguage("").setTask("translate").build();
-   OfflineModelConfig model=OfflineModelConfig.builder().setWhisper(whisper).setTokens(new File(folder,FILES[2]).getPath()).setNumThreads(2).setDebug(false).build();
-   recognizer=new OfflineRecognizer(OfflineRecognizerConfig.builder().setOfflineModelConfig(model).setDecodingMethod("greedy_search").build());
+   // Android AAR exposes Kotlin data classes with default constructors and
+   // setters, not the standalone JVM Java builder API.
+   OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
+   whisper.setEncoder(new File(folder,FILES[0]).getPath());
+   whisper.setDecoder(new File(folder,FILES[1]).getPath());
+   whisper.setLanguage("");
+   whisper.setTask("translate");
+   OfflineModelConfig model=new OfflineModelConfig();
+   model.setWhisper(whisper);
+   model.setTokens(new File(folder,FILES[2]).getPath());
+   model.setNumThreads(2);
+   model.setDebug(false);
+   model.setModelType("whisper");
+   OfflineRecognizerConfig config=new OfflineRecognizerConfig();
+   config.setModelConfig(model);
+   config.setDecodingMethod("greedy_search");
+   recognizer=new OfflineRecognizer(null,config);
    if(!"en".equals(target)){
     ui(()->note("Downloading offline translation language pack…"));
     translator=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage("en").setTargetLanguage(target).build());
