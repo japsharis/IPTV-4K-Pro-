@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'IPTV4KPro-V87-source.zip'
+      - 'IPTV4KPro-V88-source.zip'
       - 'scripts/upgrade-v52.py'
       - 'scripts/upgrade-v53.py'
       - 'scripts/upgrade-v54.py'
@@ -40,6 +40,7 @@ on:
       - 'scripts/upgrade-v85.py'
       - 'scripts/upgrade-v86.py'
       - 'scripts/upgrade-v87.py'
+      - 'scripts/upgrade-v88.py'
       - 'scripts/LocalDub.java'
       - 'scripts/IndexedCatalog.java'
       - 'scripts/DashboardArt.java'
@@ -55,11 +56,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Extract V87 source
+      - name: Extract V88 source
         run: |
           mkdir source
           base=0
-          for version in 87 86 85 84 83 82 81 80 79 78 77 76 75 74 73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
+          for version in 88 87 86 85 84 83 82 81 80 79 78 77 76 75 74 73 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 51; do
             if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
               unzip -tq "IPTV4KPro-V${version}-source.zip"
               unzip -q "IPTV4KPro-V${version}-source.zip" -d source
@@ -68,15 +69,15 @@ jobs:
             fi
           done
           test "$base" -ge 51
-          for version in $(seq $((base+1)) 87); do
+          for version in $(seq $((base+1)) 88); do
             python3 "scripts/upgrade-v${version}.py" source
           done
-          grep -q 'versionCode 87;' source/app/build.gradle
+          grep -q 'versionCode 88;' source/app/build.gradle
           test ! -f source/app/src/main/java/com/iptv4kpro/player/LocalDub.java
           ! grep -E 'sherpa-onnx|com.google.mlkit:translate' source/app/build.gradle
           rm -rf source/ai-dubbing
           mkdir -p dist
-          (cd source && zip -qr ../dist/IPTV4KPro-V87-source.zip .)
+          (cd source && zip -qr ../dist/IPTV4KPro-V88-source.zip .)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -124,7 +125,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           input=source/app/build/outputs/apk/debug/app-debug.apk
-          output=dist/IPTV-4K-Pro-V87.apk
+          output=dist/IPTV-4K-Pro-V88.apk
           if [ -z "$IPTV_KEY_B64" ] && [ -z "$IPTV_KEY_PASSWORD" ]; then
             echo "::warning::Permanent signing secrets are missing. Test artifact only; no automatic-update release will be published."
             cp "$input" "$output"
@@ -143,19 +144,19 @@ jobs:
           fi
       - name: Verify APK and native audio libraries
         run: |
-          unzip -Z1 dist/IPTV-4K-Pro-V87.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V87.apk
-          sha256sum dist/IPTV-4K-Pro-V87.apk
+          unzip -Z1 dist/IPTV-4K-Pro-V88.apk | grep -E '^lib/(arm64-v8a|armeabi-v7a)/libffmpegJNI\.so$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/IPTV-4K-Pro-V88.apk
+          sha256sum dist/IPTV-4K-Pro-V88.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-4K-Pro-V87-APK
-          path: dist/IPTV-4K-Pro-V87.apk
+          name: IPTV-4K-Pro-V88-APK
+          path: dist/IPTV-4K-Pro-V88.apk
           if-no-files-found: error
       - name: Publish permanently signed APK
         if: steps.signing.outputs.stable == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk-v87 >/dev/null 2>&1 || gh release create apk-v87 --draft --title 'Japz IPTV 4K Pro V87' --notes 'Memory-stability hotfix: cap playback buffers and artwork decode sizes; release old player surfaces; reduce HUD allocation churn and defer Live TV history and Series migration operations. Retains V86 preview, history and resume. Permanently signed APK.'
-          gh release upload apk-v87 dist/IPTV-4K-Pro-V87.apk dist/IPTV4KPro-V87-source.zip --clobber
-          gh release edit apk-v87 --draft=false --prerelease=false --latest
+          gh release view apk-v88 >/dev/null 2>&1 || gh release create apk-v88 --draft --title 'Japz IPTV 4K Pro V88' --notes 'Movies and Series subtitles are off by default on every new video or episode. Manual subtitle selection remains available. Retains V87 memory-stability improvements. Permanently signed APK.'
+          gh release upload apk-v88 dist/IPTV-4K-Pro-V88.apk dist/IPTV4KPro-V88-source.zip --clobber
+          gh release edit apk-v88 --draft=false --prerelease=false --latest
