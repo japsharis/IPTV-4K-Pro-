@@ -1,0 +1,4 @@
+Flask>=3.1,<4
+google-auth>=2.39,<3
+google-api-python-client>=2.166,<3
+gunicorn>=23,<24
