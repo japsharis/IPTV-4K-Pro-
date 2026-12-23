@@ -1,0 +1,64 @@
+name: Build V89 Play Store testing bundle
+on:
+  push:
+    branches: [play-store-v89]
+    paths:
+      - 'play-store/**'
+      - '.github/workflows/build-play-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare separate V89 source
+        run: |
+          mkdir source
+          base=0
+          for version in $(seq 88 -1 51); do
+            if [ -f "IPTV4KPro-V${version}-source.zip" ]; then
+              unzip -tq "IPTV4KPro-V${version}-source.zip"
+              unzip -q "IPTV4KPro-V${version}-source.zip" -d source
+              base=$version
+              break
+            fi
+          done
+          test "$base" -ge 51
+          for version in $(seq $((base+1)) 88); do
+            python3 "scripts/upgrade-v${version}.py" source
+          done
+          python3 play-store/prepare-play.py source
+          grep -q 'versionCode 89;' source/app/build.gradle
+          ! grep -E 'REQUEST_INSTALL_PACKAGES|MANAGE_EXTERNAL_STORAGE|UpdateFileProvider' source/app/src/main/AndroidManifest.xml
+          test ! -f source/app/src/main/java/com/iptv4kpro/player/AppUpdater.java
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build FFmpeg audio extension
+        working-directory: source
+        run: |
+          sdkmanager 'ndk;26.1.10909125' 'cmake;3.22.1'
+          bash scripts/prepare-ffmpeg.sh
+      - name: Compile unsigned Play review bundle
+        working-directory: source
+        env:
+          PLAY_VERIFIER_URL: ${{ vars.PLAY_VERIFIER_URL }}
+        run: |
+          gradle --no-daemon --max-workers=1 --no-parallel '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' :app:bundleRelease
+          mkdir -p ../dist
+          cp app/build/outputs/bundle/release/app-release.aab ../dist/JAPZ-IPTV-V89-Play-Preview-unsigned.aab
+          unzip -tq ../dist/JAPZ-IPTV-V89-Play-Preview-unsigned.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAPZ-IPTV-V89-Play-Preview-unsigned
+          path: dist/JAPZ-IPTV-V89-Play-Preview-unsigned.aab
+          if-no-files-found: error
